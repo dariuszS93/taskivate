@@ -1,51 +1,83 @@
 import { useEffect, useReducer } from 'react';
 import { Task } from '../types/task';
+import { Streak } from '../types/streak.ts';
+import { today, isYesterday } from "../utils/date.ts";
+
+type TasksState = {
+  tasks: Task[];
+  streak: Streak;
+};
+
+const initialState: TasksState = {
+  tasks: [],
+  streak: {
+    current: 0,
+    best: 0,
+    lastCompletedDate: null,
+  },
+};
 
 type TaskAction =
   | { type: 'ADD_TASK'; payload: { text: string } }
   | { type: 'TOGGLE_TASK'; payload: { id: number } }
   | { type: 'DELETE_TASK'; payload: { id: number } };
 
-const tasksReducer = (state: Task[], action: TaskAction): Task[] => {
+const tasksReducer = (state: TasksState, action: TaskAction): TasksState => {
+  const { tasks, streak } = state;
+
   switch (action.type) {
     case 'ADD_TASK': {
-      return [
-        ...state,
+      const newTask = [
+        ...tasks,
         { id: Date.now(), text: action.payload.text, completed: false },
       ];
+      return { tasks: newTask, streak };
     }
     case 'TOGGLE_TASK': {
-      return state.map((task) =>
+      const newTasks = tasks.map((task) =>
         task.id === action.payload.id
           ? { ...task, completed: !task.completed }
           : task,
       );
+      return { tasks: newTasks, streak };
     }
     case 'DELETE_TASK': {
-      return state.filter((task) => task.id !== action.payload.id);
+      const newTasks = tasks.filter((task) => task.id !== action.payload.id);
+      return { tasks: newTasks, streak };
     }
     default:
-      return state;
+      return { tasks: tasks, streak };
   }
 };
 
 const STORAGE_KEY = 'taskivate.tasks';
 
-const loadTasks = (): Task[] => {
+const loadState = (): TasksState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Task[]) : [];
+    // return raw ? JSON.parse(raw) : initialState;
+    if (!raw) return initialState;
+
+    const parsed = JSON.parse(raw);
+
+    if (Array.isArray(parsed)) {
+      return {
+        tasks: parsed,
+        streak: initialState.streak,
+      };
+    }
+    return parsed;
   } catch {
-    return [];
+    return initialState;
   }
 };
 
 export const useTasks = () => {
-  const [tasks, dispatch] = useReducer(tasksReducer, [], loadTasks);
+  const [state, dispatch] = useReducer(tasksReducer, initialState, loadState);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-  }, [tasks]);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }, [state]);
 
   const addTask = (text: string) => {
     dispatch({ type: 'ADD_TASK', payload: { text } });
@@ -59,7 +91,13 @@ export const useTasks = () => {
     dispatch({ type: 'DELETE_TASK', payload: { id } });
   };
 
-  return { tasks, addTask, toggleTask, deleteTask };
+  return {
+    tasks: state.tasks,
+    streak: state.streak,
+    addTask,
+    toggleTask,
+    deleteTask,
+  };
 };
 
 export { tasksReducer };
