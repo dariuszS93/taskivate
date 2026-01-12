@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from 'react';
 import { Task } from '../types/task';
 import { Streak } from '../types/streak.ts';
-import { today, isYesterday } from "../utils/date.ts";
+import { today, isYesterday } from '../utils/date.ts';
 
 type TasksState = {
   tasks: Task[];
@@ -39,7 +39,40 @@ const tasksReducer = (state: TasksState, action: TaskAction): TasksState => {
           ? { ...task, completed: !task.completed }
           : task,
       );
-      return { tasks: newTasks, streak };
+
+      const justCompleted =
+        tasks.find((task) => task.id === action.payload.id)?.completed ===
+        false;
+
+      if (!justCompleted) {
+        return { tasks: newTasks, streak };
+      }
+
+      const todayDate = today();
+
+      if (streak.lastCompletedDate === todayDate) {
+        return { tasks: newTasks, streak };
+      }
+
+      let newCurrent = 1;
+
+      if (
+        streak.lastCompletedDate &&
+        isYesterday(streak.lastCompletedDate, todayDate)
+      ) {
+        newCurrent = streak.current + 1;
+      }
+
+      const newBest = Math.max(newCurrent, streak.best);
+
+      return {
+        tasks: newTasks,
+        streak: {
+          current: newCurrent,
+          best: newBest,
+          lastCompletedDate: todayDate,
+        },
+      };
     }
     case 'DELETE_TASK': {
       const newTasks = tasks.filter((task) => task.id !== action.payload.id);
@@ -55,7 +88,6 @@ const STORAGE_KEY = 'taskivate.tasks';
 const loadState = (): TasksState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    // return raw ? JSON.parse(raw) : initialState;
     if (!raw) return initialState;
 
     const parsed = JSON.parse(raw);
