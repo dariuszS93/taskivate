@@ -1,6 +1,10 @@
 # Taskivate
 
-Taskivate is a simple to‑do list application created both for learning purposes and as a personal tool for planning the day.  
+Taskivate is a simple to‑do list application created both for learning purposes and as a personal tool for planning the day. 
+
+Screenshot:
+![Taskivate screenshot](screenshots/0.5.1.png)
+
 The project exists to practice:
 
 - TypeScript
